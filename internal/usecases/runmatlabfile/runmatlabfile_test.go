@@ -60,6 +60,13 @@ func TestUsecase_Execute_HappyPath(t *testing.T) {
 		{name: "P-code file on Unix", host: unixHost(".p")},
 		{name: "MATLAB source file on Windows", host: windowsHost(".m")},
 		{name: "P-code file on Windows", host: windowsHost(".p")},
+		{name: "Script in namespace folder on Unix", host: hostCase{false, "/proj", "/proj/+geo/area.m", "geo.area"}},
+		{name: "Script in nested namespace folders on Unix", host: hostCase{false, "/proj", "/proj/+geo/+util/area.m", "geo.util.area"}},
+		{name: "Script in namespace folder on Windows", host: hostCase{true, `C:\proj`, `C:\proj\+geo\+util\area.m`, "geo.util.area"}},
+		{name: "Namespace folder at Unix root", host: hostCase{false, "/", "/+geo/area.m", "geo.area"}},
+		{name: "Namespace folder at Windows drive root", host: hostCase{true, `C:\`, `C:\+geo\area.m`, "geo.area"}},
+		{name: "Plus folder that is not a valid namespace", host: hostCase{false, "/proj/+not-ns", "/proj/+not-ns/area.m", "area"}},
+		{name: "Namespace folder below a regular folder", host: hostCase{false, "/proj/+geo/src", "/proj/+geo/src/area.m", "area"}},
 	}
 
 	for _, tt := range tests {

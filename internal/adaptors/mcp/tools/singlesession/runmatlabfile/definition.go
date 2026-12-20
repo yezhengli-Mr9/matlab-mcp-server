@@ -5,7 +5,7 @@ package runmatlabfile
 const (
 	name        = "run_matlab_file"
 	title       = "Run MATLAB File"
-	description = "Execute a MATLAB script file (`script_path`) in an existing MATLAB session and capture its command window output. The script runs with the working folder automatically set to the script's location. The script must exist and be a valid MATLAB source file (.m) or P-code file (.p). If a MATLAB source file (.m) and a P-code file (.p) have the same name and are in the same folder, MATLAB runs the .p file. Returns the command window output or a success message if no output is generated."
+	description = "Execute a MATLAB script file (`script_path`) in an existing MATLAB session and capture its command window output. The script runs with the working folder automatically set to the script's location; a script inside namespace (+) folders runs by its qualified name from the folder that contains the outermost namespace folder. The script must exist and be a valid MATLAB source file (.m) or P-code file (.p). If a MATLAB source file (.m) and a P-code file (.p) have the same name and are in the same folder, MATLAB runs the .p file. Returns the command window output or a success message if no output is generated."
 )
 
 type Args struct {

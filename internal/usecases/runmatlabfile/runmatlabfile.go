@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"strings"
 
 	"github.com/matlab/matlab-mcp-server/internal/entities"
 	"github.com/matlab/matlab-mcp-server/internal/usecases/utils/pathextractor"
@@ -57,6 +58,8 @@ func (u *Usecase) Execute(ctx context.Context, sessionLogger entities.Logger, cl
 		return entities.EvalResponse{}, fmt.Errorf("invalid MATLAB file name in \"%s\": a MATLAB script file name must start with a letter and contain only letters, digits, and underscores", request.ScriptPath)
 	}
 
+	scriptDir, scriptName = qualifyNamespace(scriptDir, scriptName, hostIsWindows)
+
 	_, err = client.FEval(ctx, sessionLogger, entities.FEvalRequest{
 		Function:   "cd",
 		Arguments:  []string{scriptDir},
@@ -74,4 +77,33 @@ func (u *Usecase) Execute(ctx context.Context, sessionLogger entities.Logger, cl
 		return client.EvalWithCapture(ctx, sessionLogger, runCodeRequest)
 	}
 	return client.Eval(ctx, sessionLogger, runCodeRequest)
+}
+
+// qualifyNamespace handles scripts inside namespace (+) folders. MATLAB cannot
+// run such a script by its bare name from inside the namespace folder, so it is
+// run by its qualified name (pkg.sub.name) from the folder that contains the
+// outermost namespace folder.
+func qualifyNamespace(dir, name string, hostIsWindows bool) (string, string) {
+	separators := "/"
+	if hostIsWindows {
+		separators = `/\`
+	}
+
+	for {
+		sep := strings.LastIndexAny(dir, separators)
+		if sep < 0 {
+			return dir, name
+		}
+
+		namespace, isNamespace := strings.CutPrefix(dir[sep+1:], "+")
+		if !isNamespace || !matlabIdentifierPattern.MatchString(namespace) {
+			return dir, name
+		}
+
+		parent := dir[:sep]
+		if parent == "" || (hostIsWindows && len(parent) == 2 && parent[1] == ':') {
+			parent = dir[:sep+1]
+		}
+		dir, name = parent, namespace+"."+name
+	}
 }
