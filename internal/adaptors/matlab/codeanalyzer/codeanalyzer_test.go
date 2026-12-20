@@ -546,3 +546,54 @@ func TestAnalyzer_AnalyzeCode_CheckcodeWithEmptyColumnArray(t *testing.T) {
 	require.NoError(t, err, "AnalyzeCode should not return an error")
 	assert.Equal(t, expectedCodeIssues, issues, "CodeIssues should match expected value")
 }
+
+func TestAnalyzer_AnalyzeCode_CheckcodeWithSingleIssueObject(t *testing.T) {
+	// Arrange
+	mockLogger := testutils.NewInspectableLogger()
+
+	mockClient := &entitiesmocks.MockMATLABSessionClient{}
+	defer mockClient.AssertExpectations(t)
+
+	scriptPath := filepath.Join("validated", "path", "to", "script.m")
+
+	expectedVersionCheckRequest := entities.FEvalRequest{
+		Function:   "isMATLABReleaseOlderThan",
+		Arguments:  []string{"R2022b"},
+		NumOutputs: 1,
+	}
+	versionCheckResponse := entities.FEvalResponse{Outputs: []any{true}}
+	expectedEvalRequest := entities.EvalRequest{
+		Code: "disp(jsonencode(checkcode('" + scriptPath + "')))",
+	}
+	// jsonencode(checkcode(f)) output for a file with exactly one issue
+	checkcodeJSON := `{"message":"Value assigned to variable might be unused.","fix":0,"line":2,"column":[1,1]}` + "\n"
+	expectedCodeIssues := []checkmatlabcode.CodeIssue{
+		{
+			Description: "Value assigned to variable might be unused.",
+			Line:        2,
+			StartColumn: 1,
+			EndColumn:   1,
+			Severity:    "unknown",
+			Fixable:     false,
+		},
+	}
+
+	mockClient.EXPECT().
+		FEval(t.Context(), mockLogger.AsMockArg(), expectedVersionCheckRequest).
+		Return(versionCheckResponse, nil).
+		Once()
+
+	mockClient.EXPECT().
+		EvalWithCapture(t.Context(), mockLogger.AsMockArg(), expectedEvalRequest).
+		Return(entities.EvalResponse{ConsoleOutput: checkcodeJSON}, nil).
+		Once()
+
+	analyzer := codeanalyzer.New()
+
+	// Act
+	issues, err := analyzer.AnalyzeCode(t.Context(), mockLogger, mockClient, scriptPath)
+
+	// Assert
+	require.NoError(t, err, "AnalyzeCode should not return an error")
+	assert.Equal(t, expectedCodeIssues, issues, "CodeIssues should match expected value")
+}

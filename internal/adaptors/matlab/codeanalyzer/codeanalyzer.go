@@ -152,7 +152,15 @@ func parseCodeIssuesResponse(jsonOutput string) ([]checkmatlabcode.CodeIssue, er
 // parseCheckcodeResponse processes output from the checkcode function (legacy)
 func parseCheckcodeResponse(jsonOutput string) ([]checkmatlabcode.CodeIssue, error) {
 	var items []matlabCheckcodeItem
-	if err := unmarshalJSON(jsonOutput, &items, checkCodeMethodName); err != nil {
+	// jsonencode encodes a 1x1 struct as an object, so checkcode output for a
+	// file with exactly one issue is {...} rather than [{...}].
+	if strings.HasPrefix(strings.TrimSpace(jsonOutput), "{") {
+		var item matlabCheckcodeItem
+		if err := unmarshalJSON(jsonOutput, &item, checkCodeMethodName); err != nil {
+			return nil, err
+		}
+		items = []matlabCheckcodeItem{item}
+	} else if err := unmarshalJSON(jsonOutput, &items, checkCodeMethodName); err != nil {
 		return nil, err
 	}
 
